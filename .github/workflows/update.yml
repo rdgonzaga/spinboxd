@@ -20,13 +20,12 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    outputs:
+      scraped: ${{ steps.scrape.outcome }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
           cache: pip
@@ -69,27 +68,24 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
-      # deploy-pages sometimes can't see the artifact uploaded a second earlier; retry once
-      - id: deploy_first
-        uses: actions/deploy-pages@v4
-        continue-on-error: true
-
-      - if: steps.deploy_first.outcome == 'failure'
-        run: sleep 30
-
-      - id: deploy_retry
-        if: steps.deploy_first.outcome == 'failure'
-        uses: actions/deploy-pages@v4
-
+  # a separate job: deploy-pages in the same job as the upload sometimes couldn't find the
+  # artifact yet; once the upload job has finished it's always listed
+  deploy:
+    needs: update
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
-        run: echo "page_url=${{ steps.deploy_first.outputs.page_url || steps.deploy_retry.outputs.page_url }}" >> "$GITHUB_OUTPUT"
+        uses: actions/deploy-pages@v5
 
       - name: Fail if the main list didn't scrape
-        if: steps.scrape.outcome == 'failure'
+        if: needs.update.outputs.scraped == 'failure'
         run: exit 1
