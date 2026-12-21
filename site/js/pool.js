@@ -37,14 +37,23 @@ export function applyFilters(films, filters) {
   return films.filter((f) => matches(f, filters));
 }
 
-// missing values sort last either way; ties keep list order
 export const SORTS = {
   added: "Recently added",
   rating: "Rating",
-  runtime: "Shortest",
-  year: "Newest",
+  runtime: "Runtime",
+  year: "Release year",
   title: "Title",
   watched: "Date watched",
+};
+
+// each sort's usual direction, and what each direction reads as on the toggle
+export const SORT_DIRS = {
+  added: { start: "desc", desc: "Newest first", asc: "Oldest first" },
+  rating: { start: "desc", desc: "Highest first", asc: "Lowest first" },
+  runtime: { start: "asc", asc: "Shortest first", desc: "Longest first" },
+  year: { start: "desc", desc: "Newest first", asc: "Oldest first" },
+  title: { start: "asc", asc: "A to Z", desc: "Z to A" },
+  watched: { start: "desc", desc: "Latest first", asc: "Earliest first" },
 };
 
 // sorts that only make sense on one tab; elsewhere the default stands in
@@ -68,24 +77,44 @@ export function addedRank(film, source) {
 }
 
 const time = (iso) => (iso ? Date.parse(iso) || 0 : 0);
+const collator = new Intl.Collator(undefined, { sensitivity: "base", numeric: true });
 
+function compareValues(a, b) {
+  if (typeof a === "string") return collator.compare(a, b);
+  if (Array.isArray(a)) {
+    for (let i = 0; i < a.length; i++) {
+      const d = compareValues(a[i], b[i]);
+      if (d) return d;
+    }
+    return 0;
+  }
+  return a - b;
+}
+
+// dir: "asc" or "desc", defaulting to the sort's usual direction. Films missing the value
+// sort last either way, and ties keep the incoming order.
 // watchedAt: slug -> Date, for the Date watched sort
-export function sortFilms(films, key, { source = "all", watchedAt = new Map() } = {}) {
-  const day = (f) => watchedAt.get(f.slug)?.getTime() ?? -Infinity;
-  const by = {
-    watched: (a, b) => day(b) - day(a),
-    // newest first-seen date, then page position for films first seen on the same run
-    added: (a, b) => time(b.added) - time(a.added) || addedRank(a, source) - addedRank(b, source),
-    rating: (a, b) => (b.rating ?? -1) - (a.rating ?? -1),
-    runtime: (a, b) => (a.runtime || Infinity) - (b.runtime || Infinity),
-    year: (a, b) => (b.year || -1) - (a.year || -1),
-    title: (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }),
+export function sortFilms(films, key, { source = "all", watchedAt = new Map(), dir } = {}) {
+  const value = {
+    // first-seen date, then page position (lower rank is newer) for films seen on the same run
+    added: (f) => {
+      const rank = addedRank(f, source);
+      return f.added || rank !== Infinity ? [time(f.added), rank === Infinity ? -Infinity : -rank] : null;
+    },
+    rating: (f) => f.rating ?? null,
+    runtime: (f) => f.runtime || null,
+    year: (f) => f.year || null,
+    title: (f) => f.title || null,
+    watched: (f) => watchedAt.get(f.slug)?.getTime() ?? null,
   }[key];
-  if (!by) return films;
-  // stable: ties keep the incoming order; Infinity - Infinity is NaN, so treat it as a tie
+  if (!value) return films;
+  const sign = (dir || SORT_DIRS[key].start) === "asc" ? 1 : -1;
   return films
-    .map((f, i) => [f, i])
-    .sort((a, b) => by(a[0], b[0]) || a[1] - b[1])
+    .map((f, i) => [f, i, value(f)])
+    .sort(([, ia, va], [, ib, vb]) => {
+      if (va === null || vb === null) return (va === null) - (vb === null) || ia - ib;
+      return sign * compareValues(va, vb) || ia - ib;
+    })
     .map(([f]) => f);
 }
 

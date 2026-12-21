@@ -122,3 +122,26 @@ test("Date watched only offered on the Watched tab", () => {
   assert.equal(effectiveSort("watched", "shared"), "rating");
   assert.equal(effectiveSort("watched", "watched"), "watched");
 });
+
+test("sortFilms dir flips the order but keeps missing values last", () => {
+  const films = [
+    film("a", { rating: null, runtime: null, year: null }),
+    film("b", { rating: 6, runtime: 120, year: 1990 }),
+    film("c", { rating: 8, runtime: 90, year: 2010 }),
+  ];
+  const slugs = (key, dir) => sortFilms(films, key, { dir }).map((x) => x.slug).join("");
+  assert.equal(slugs("rating", "asc"), "bca");
+  assert.equal(slugs("runtime", "desc"), "bca");
+  assert.equal(slugs("year", "asc"), "bca");
+});
+
+test("sortFilms title Z to A and added oldest first", () => {
+  const titled = [sortFilm("x", { title: "Alien" }), sortFilm("y", { title: "heat" })];
+  assert.deepEqual(sortFilms(titled, "title", { dir: "desc" }).map((f) => f.title), ["heat", "Alien"]);
+  const films = [
+    sortFilm("new", { added: "2026-03-01T00:00:00Z", rank: { rai: 0 } }),
+    sortFilm("mid", { added: "2026-03-01T00:00:00Z", rank: { rai: 1 } }),
+    sortFilm("old", { added: "2026-01-01T00:00:00Z", rank: { rai: 2 } }),
+  ];
+  assert.deepEqual(sortFilms(films, "added", { source: "rai", dir: "asc" }).map((f) => f.slug), ["old", "mid", "new"]);
+});

@@ -1,5 +1,5 @@
 import { loadWatchlist } from "./data.js";
-import { SORTS, applyFilters, effectiveSort, sortsFor, filterOptions, poolFor, randomInt, sortFilms, withoutSkipped } from "./pool.js";
+import { SORTS, SORT_DIRS, applyFilters, effectiveSort, sortsFor, filterOptions, poolFor, randomInt, sortFilms, withoutSkipped } from "./pool.js";
 import { NO_FILTERS, isActive, loadFilters, renderFilters, save as saveFilters } from "./filters.js";
 import { posterEl } from "./poster.js";
 import { spin, stopReel } from "./reel.js";
@@ -36,6 +36,8 @@ const VIEWS = ["large", "small", "list"];
 // drawn poster widths per grid view, matching the column rules in style.css
 const TILE_SIZES = { large: "(max-width: 719px) 50vw, 220px", small: "(max-width: 719px) 34vw, 130px" };
 let sort = "rating";
+// null: the sort's usual direction
+let sortDir = null;
 let view = "large";
 let options;
 let skipped = new Set();
@@ -214,6 +216,27 @@ function caption(film) {
   return el;
 }
 
+function setSortDir(dir) {
+  sortDir = dir;
+  store.set("spinboxd.sortDir", dir || "");
+}
+
+function currentDir() {
+  const key = effectiveSort(sort, source);
+  return sortDir || SORT_DIRS[key].start;
+}
+
+function renderSortDir() {
+  const key = effectiveSort(sort, source);
+  const dir = currentDir();
+  const other = dir === "asc" ? "desc" : "asc";
+  const btn = $("sort-dir");
+  $("sort-dir-label").textContent = SORT_DIRS[key][dir];
+  btn.classList.toggle("is-up", dir === "asc");
+  btn.title = `Switch to ${SORT_DIRS[key][other].toLowerCase()}`;
+  btn.setAttribute("aria-label", `Order: ${SORT_DIRS[key][dir]}. Switch to ${SORT_DIRS[key][other].toLowerCase()}`);
+}
+
 function renderViewOpts() {
   $("sort").replaceChildren(
     dropdown({
@@ -224,11 +247,14 @@ function renderViewOpts() {
       onPick: (key) => {
         sort = key;
         store.set("spinboxd.sortBy", sort);
+        // a new sort starts in its usual direction
+        setSortDir(null);
         renderViewOpts();
         renderPool();
       },
     }),
   );
+  renderSortDir();
   for (const key of VIEWS) $(`view-${key}`).setAttribute("aria-pressed", String(view === key));
   for (const key of VIEWS) $("grid").classList.toggle(`is-${key}`, view === key);
 }
@@ -381,7 +407,7 @@ function applyData(next) {
 
 function renderPool() {
   const inWatched = source === "watched";
-  const shown = sortFilms(applyFilters(listFor(source), filters), effectiveSort(sort, source), { source, watchedAt });
+  const shown = sortFilms(applyFilters(listFor(source), filters), effectiveSort(sort, source), { source, watchedAt, dir: currentDir() });
   const pool = inWatched ? [] : withoutSkipped(shown, skipped);
   const active = document.activeElement;
   const activeLi = active?.closest?.("#grid li");
@@ -621,6 +647,8 @@ async function init() {
 
   const savedSort = store.get("spinboxd.sortBy");
   sort = savedSort in SORTS ? savedSort : "rating";
+  const savedDir = store.get("spinboxd.sortDir");
+  sortDir = savedDir === "asc" || savedDir === "desc" ? savedDir : null;
   const savedView = store.get("spinboxd.view");
   view = VIEWS.includes(savedView) ? savedView : "large";
 
@@ -681,6 +709,11 @@ async function init() {
   $("empty-clear").addEventListener("click", () => {
     saveFilters(NO_FILTERS);
     onFilters(NO_FILTERS);
+  });
+  $("sort-dir").addEventListener("click", () => {
+    setSortDir(currentDir() === "asc" ? "desc" : "asc");
+    renderSortDir();
+    renderPool();
   });
   $("pick").addEventListener("click", pick);
   $("respin").addEventListener("click", pick);

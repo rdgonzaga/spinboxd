@@ -338,6 +338,25 @@ a { color: inherit; }
 
 .filters .link-btn { padding: 12px 6px; font-size: 11px; }
 
+/* flips the sort; the label says which way, e.g. "Highest first" */
+.sort-dir {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 12px 8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 600 11px/1 var(--sans);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.sort-dir:hover { color: var(--strong); }
+.sort-dir svg { width: 12px; height: 12px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s; }
+.sort-dir.is-up svg { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .sort-dir svg { transition: none; } }
+
 .view-toggle { display: flex; margin-left: 8px; }
 
 .view-toggle button {

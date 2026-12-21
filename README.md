@@ -9,7 +9,7 @@ Letterboxd has no API and blocks cloud IPs, so the scrape runs once a day in a G
 ## What it does
 
 - Tabs for each list, everything merged, and the films you've watched.
-- Filter by runtime, decade, genre or streaming service, sort the grid (recently added, rating, runtime, year, title, or date watched on the Watched tab), and switch between large, small and list views. Filters also shape the pick.
+- Filter by runtime, decade, genre or streaming service, sort the grid (recently added, rating, runtime, year, title, or date watched on the Watched tab) either way round, and switch between large, small and list views. Filters also shape the pick.
 - Pick a film (or press Space): a poster reel spins and lands on a card with the synopsis, runtime, TMDB rating, where to stream it in PH, and a share link.
 - Signed in, either of us can skip a film for now or mark it watched, with an undo. Both phones see it right away. The Watched tab shows the day you watched each one, and you can change it.
 
