@@ -1,5 +1,5 @@
 import { loadWatchlist } from "./data.js";
-import { SORTS, SORT_DIRS, applyFilters, effectiveSort, sortsFor, filterOptions, poolFor, randomInt, sortFilms, withoutSkipped } from "./pool.js";
+import { DEFAULT_SORT, SORTS, SORT_DIRS, applyFilters, effectiveSort, sortsFor, filterOptions, poolFor, randomInt, sortFilms, withoutSkipped } from "./pool.js";
 import { NO_FILTERS, isActive, loadFilters, renderFilters, save as saveFilters } from "./filters.js";
 import { posterEl } from "./poster.js";
 import { spin, stopReel } from "./reel.js";
@@ -35,7 +35,7 @@ let filters = NO_FILTERS;
 const VIEWS = ["large", "small", "list"];
 // drawn poster widths per grid view, matching the column rules in style.css
 const TILE_SIZES = { large: "(max-width: 719px) 50vw, 220px", small: "(max-width: 719px) 34vw, 130px" };
-let sort = "rating";
+let sort = DEFAULT_SORT;
 // null: the sort's usual direction
 let sortDir = null;
 let view = "large";
@@ -218,7 +218,7 @@ function caption(film) {
 
 function setSortDir(dir) {
   sortDir = dir;
-  store.set("spinboxd.sortDir", dir || "");
+  store.set("spinboxd.sortOrder", dir || "");
 }
 
 function currentDir() {
@@ -246,7 +246,7 @@ function renderViewOpts() {
       value: effectiveSort(sort, source),
       onPick: (key) => {
         sort = key;
-        store.set("spinboxd.sortBy", sort);
+        store.set("spinboxd.sort", sort);
         // a new sort starts in its usual direction
         setSortDir(null);
         renderViewOpts();
@@ -645,9 +645,10 @@ async function init() {
   options = filterOptions(data.films);
   filters = loadFilters(options);
 
-  const savedSort = store.get("spinboxd.sortBy");
-  sort = savedSort in SORTS ? savedSort : "rating";
-  const savedDir = store.get("spinboxd.sortDir");
+  // keys renamed when Recently added became the default, so older saved sorts don't stick
+  const savedSort = store.get("spinboxd.sort");
+  sort = savedSort in SORTS ? savedSort : DEFAULT_SORT;
+  const savedDir = store.get("spinboxd.sortOrder");
   sortDir = savedDir === "asc" || savedDir === "desc" ? savedDir : null;
   const savedView = store.get("spinboxd.view");
   view = VIEWS.includes(savedView) ? savedView : "large";

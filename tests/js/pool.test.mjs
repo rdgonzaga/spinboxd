@@ -119,7 +119,7 @@ test("sortFilms watched: most recent first, undated last", () => {
 test("Date watched only offered on the Watched tab", () => {
   assert.ok(sortsFor("watched").includes("watched"));
   assert.ok(!sortsFor("shared").includes("watched"));
-  assert.equal(effectiveSort("watched", "shared"), "rating");
+  assert.equal(effectiveSort("watched", "shared"), "added");
   assert.equal(effectiveSort("watched", "watched"), "watched");
 });
 

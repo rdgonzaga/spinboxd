@@ -37,6 +37,8 @@ export function applyFilters(films, filters) {
   return films.filter((f) => matches(f, filters));
 }
 
+export const DEFAULT_SORT = "added";
+
 export const SORTS = {
   added: "Recently added",
   rating: "Rating",
@@ -64,7 +66,7 @@ export function sortsFor(source) {
 }
 
 export function effectiveSort(key, source) {
-  return sortsFor(source).includes(key) ? key : "rating";
+  return sortsFor(source).includes(key) ? key : DEFAULT_SORT;
 }
 
 // position by added order: 0 is the newest in that source. On All and Watched, where
