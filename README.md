@@ -9,7 +9,7 @@ Letterboxd has no API and blocks cloud IPs, so the scrape runs once a day in a G
 ## What it does
 
 - Tabs for each list, everything merged, and the films you've watched.
-- Filter by runtime, decade, genre or streaming service, sort the grid, and switch between large, small and list views. Filters also shape the pick.
+- Filter by runtime, decade, genre or streaming service, sort the grid (recently added, rating, runtime, year, title, or date watched on the Watched tab), and switch between large, small and list views. Filters also shape the pick.
 - Pick a film (or press Space): a poster reel spins and lands on a card with the synopsis, runtime, TMDB rating, where to stream it in PH, and a share link.
 - Signed in, either of us can skip a film for now or mark it watched, with an undo. Both phones see it right away. The Watched tab shows the day you watched each one, and you can change it.
 
@@ -39,6 +39,8 @@ Flags: `--source rai` refreshes one list, `--no-tmdb` skips the API.
 
 Edit `config.toml`. Any `/<user>/watchlist/` or `/<user>/list/<slug>/` URL works. The first source is the default pick pool.
 
+"Recently added" uses the date the scraper first saw a film, then its spot on the page. Letterboxd shows no added dates, and its sorted URLs (`/by/added/`) are behind a Cloudflare challenge. Watchlists list newest first. If a list puts new films at the bottom, set `newest_last = true` on it.
+
 ## Deploying
 
 1. Repo settings, Pages, source: GitHub Actions.
@@ -58,6 +60,16 @@ Skips and watched films live in Firestore (`skips` and `watched` collections, on
 `firestore.rules` has placeholder emails because the repo is public. Paste it into the Firebase console (Firestore, Rules), swap in the real addresses, and publish. Changing a watched date needs the `allow update` rule under `match /watched/{slug}`.
 
 Without Firebase the site still works read-only from the last cached state.
+
+## Refresh button
+
+Signed-in owners get a "Refresh lists" button next to "Updated … ago". It starts the `update` workflow, waits for the run (a minute or two), and loads the new list from the `data` branch, since the Pages CDN can serve the old one for 10 minutes.
+
+It needs a GitHub token in Firestore:
+
+1. Create a fine-grained token on GitHub: only the `spinboxd` repo, permission Actions: read and write.
+2. In the Firebase console, add a doc `config/github` with a string field `token`.
+3. Publish the latest `firestore.rules` (the `config` match lets only the owners read it).
 
 ## Wrong poster
 

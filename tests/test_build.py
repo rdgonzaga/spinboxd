@@ -125,3 +125,29 @@ def test_build_passes_new_fields_through():
     assert films["heat"]["rating"] == 8.1
     assert films["heat"]["providers"]["stream"] == ["Netflix"]
     assert films["ran"]["overview"] is None and films["ran"]["rating"] is None and films["ran"]["providers"] is None
+
+
+def test_rank_follows_page_order_per_source():
+    scrape = fake_scrape({"u/shared/": [item("zodiac"), item("alien")], "u/rai/": [item("alien")]})
+    payload = build.run(CONFIG, {}, None, scrape=scrape)
+    by_slug = {f["slug"]: f for f in payload["films"]}
+    assert by_slug["zodiac"]["rank"] == {"shared": 0}
+    assert by_slug["alien"]["rank"] == {"shared": 1, "rai": 0}
+
+
+
+def test_newest_last_reverses_rank():
+    config = {"sources": {"shared": {"label": "L", "url": "u/shared/", "newest_last": True}}}
+    payload = build.run(config, {}, None, scrape=fake_scrape({"u/shared/": [item("old"), item("new")]}))
+    assert {f["slug"]: f["rank"]["shared"] for f in payload["films"]} == {"new": 0, "old": 1}
+
+
+def test_added_is_kept_from_the_previous_run(monkeypatch):
+    monkeypatch.setattr(build, "_now", lambda: "2026-01-01T00:00:00Z")
+    prev = previous_payload()
+    monkeypatch.setattr(build, "_now", lambda: "2026-02-01T00:00:00Z")
+    scrape = fake_scrape({"u/shared/": [item("heat"), item("alien"), item("jaws")], "u/rai/": [item("ran")]})
+    payload = build.run(CONFIG, prev, None, scrape=scrape)
+    added = {f["slug"]: f["added"] for f in payload["films"]}
+    assert added["heat"] == "2026-01-01T00:00:00Z"
+    assert added["jaws"] == "2026-02-01T00:00:00Z"

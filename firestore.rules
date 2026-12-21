@@ -30,5 +30,11 @@ service cloud.firestore {
                     && request.resource.data.at is timestamp;
       allow delete: if isOwner();
     }
+
+    // config/github holds { token }: a fine-grained PAT (Actions: read and write, this repo only)
+    // for the refresh button. Owners only, and only from the console, never from the site.
+    match /config/{doc} {
+      allow read: if isOwner();
+    }
   }
 }

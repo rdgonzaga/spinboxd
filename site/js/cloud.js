@@ -123,7 +123,22 @@ export function initCloud(onChange, { after = Promise.resolve() } = {}) {
     }
   }
 
+  // the GitHub token for the refresh button; returns { token } or { error }
+  async function githubToken() {
+    await ready;
+    if (!api || !state.user) return { error: "signed-out" };
+    try {
+      const snap = await api.fs.getDoc(api.fs.doc(api.db, "config", "github"));
+      const token = snap.exists() ? snap.data().token : null;
+      return token ? { token } : { error: "no-token" };
+    } catch (err) {
+      console.warn("github token: read failed", err.code || err);
+      return { error: err.code || "unknown" };
+    }
+  }
+
   return {
+    githubToken,
     setWatchedAt,
     toggleSkip: (slug) => toggle("skips", slug),
     toggleWatched: (slug) => toggle("watched", slug),

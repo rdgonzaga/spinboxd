@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { decadeOf, filterOptions, matches, sortFilms, visibleFilms } from "../../site/js/pool.js";
+import { decadeOf, effectiveSort, filterOptions, matches, sortFilms, sortsFor, visibleFilms } from "../../site/js/pool.js";
 
 const film = (slug, o = {}) => ({ slug, year: 1999, runtime: 100, genres: ["Drama"], sources: ["shared"], ...o });
 const NONE = { maxRuntime: null, genre: null, decade: null, service: null };
@@ -65,7 +65,6 @@ test("sortFilms keeps list order for ties and puts missing values last", () => {
     film("d", { rating: 8, runtime: 90, year: 2010 }),
   ];
   const slugs = (key) => sortFilms(films, key).map((x) => x.slug).join("");
-  assert.equal(slugs("list"), "abcd");
   assert.equal(slugs("rating"), "cdba");
   assert.equal(slugs("runtime"), "cdba");
   assert.equal(slugs("year"), "cdba");
@@ -82,4 +81,44 @@ test("visibleFilms applies source then filters; zero matches is empty", () => {
   assert.deepEqual(visibleFilms(data, "shared", { ...NONE, maxRuntime: 120 }).map((f) => f.slug), ["a"]);
   assert.deepEqual(visibleFilms(data, "all", NONE).map((f) => f.slug), ["a", "b", "c"]);
   assert.deepEqual(visibleFilms(data, "shared", { ...NONE, genre: "Horror" }), []);
+});
+
+const sortFilm = (slug, extra) => ({ slug, title: slug, ...extra });
+
+test("sortFilms added: newest date first, then position in the tab's list", () => {
+  const films = [
+    sortFilm("old", { added: "2026-01-01T00:00:00Z", rank: { rai: 0 } }),
+    sortFilm("b", { added: "2026-03-01T00:00:00Z", rank: { rai: 2 } }),
+    sortFilm("a", { added: "2026-03-01T00:00:00Z", rank: { rai: 1 } }),
+    sortFilm("undated", { rank: { rai: 3 } }),
+  ];
+  assert.deepEqual(sortFilms(films, "added", { source: "rai" }).map((f) => f.slug), ["a", "b", "old", "undated"]);
+});
+
+test("sortFilms added on All: newest position in any list", () => {
+  const films = [
+    sortFilm("c", { rank: { rai: 1 } }),
+    sortFilm("b", { rank: { shared: 2, rai: 5 } }),
+    sortFilm("a", { rank: { shared: 0 } }),
+    sortFilm("none", {}),
+  ];
+  assert.deepEqual(sortFilms(films, "added", { source: "all" }).map((f) => f.slug), ["a", "c", "b", "none"]);
+});
+
+test("sortFilms title ignores case and orders numbers naturally", () => {
+  const films = [sortFilm("x", { title: "heat" }), sortFilm("y", { title: "12 Angry Men" }), sortFilm("z", { title: "2 Fast" }), sortFilm("w", { title: "Alien" })];
+  assert.deepEqual(sortFilms(films, "title").map((f) => f.title), ["2 Fast", "12 Angry Men", "Alien", "heat"]);
+});
+
+test("sortFilms watched: most recent first, undated last", () => {
+  const watchedAt = new Map([["a", new Date("2026-01-01")], ["b", new Date("2026-06-01")]]);
+  const films = [sortFilm("none"), sortFilm("a"), sortFilm("b")];
+  assert.deepEqual(sortFilms(films, "watched", { watchedAt }).map((f) => f.slug), ["b", "a", "none"]);
+});
+
+test("Date watched only offered on the Watched tab", () => {
+  assert.ok(sortsFor("watched").includes("watched"));
+  assert.ok(!sortsFor("shared").includes("watched"));
+  assert.equal(effectiveSort("watched", "shared"), "rating");
+  assert.equal(effectiveSort("watched", "watched"), "watched");
 });

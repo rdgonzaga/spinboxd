@@ -1,5 +1,5 @@
 import { loadWatchlist } from "./data.js";
-import { SORTS, applyFilters, filterOptions, poolFor, randomInt, sortFilms, withoutSkipped } from "./pool.js";
+import { SORTS, applyFilters, effectiveSort, sortsFor, filterOptions, poolFor, randomInt, sortFilms, withoutSkipped } from "./pool.js";
 import { NO_FILTERS, isActive, loadFilters, renderFilters, save as saveFilters } from "./filters.js";
 import { posterEl } from "./poster.js";
 import { spin, stopReel } from "./reel.js";
@@ -9,6 +9,7 @@ import { initCloud } from "./cloud.js";
 import { providerBadge } from "./providers.js";
 import { openDatePicker } from "./datepicker.js";
 import { dropdown } from "./dropdown.js";
+import { refreshLists } from "./refresh.js";
 
 const $ = (id) => document.getElementById(id);
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -48,6 +49,7 @@ let spinId = 0;
 let current = null;
 let lastPick = store.get("spinboxd.last");
 let copyTimer;
+let refreshing = false;
 
 // browse: opened from a tile click, so it isn't "tonight's pick" and doesn't become the last pick
 function present(film, { browse = false } = {}) {
@@ -151,6 +153,7 @@ function renderSources() {
         source = key;
         store.set("spinboxd.source", key);
         renderSources();
+        renderViewOpts();
         renderPool();
       });
       return chip;
@@ -216,8 +219,8 @@ function renderViewOpts() {
     dropdown({
       label: "Sort by",
       prefix: "Sort by",
-      choices: Object.entries(SORTS),
-      value: sort,
+      choices: sortsFor(source).map((key) => [key, SORTS[key]]),
+      value: effectiveSort(sort, source),
       onPick: (key) => {
         sort = key;
         store.set("spinboxd.sortBy", sort);
@@ -316,11 +319,69 @@ function renderListMeta(inWatched) {
     meta.textContent = stamp ? `Updated ${timeAgo(stamp)}` : "";
     meta.hidden = !stamp;
   }
+  $("refresh").hidden = inWatched || !user || denied;
+}
+
+const REFRESH_LABELS = {
+  starting: "Starting…",
+  queued: "Waiting for GitHub…",
+  running: "Scraping Letterboxd…",
+};
+
+function setRefreshing(status) {
+  const btn = $("refresh");
+  refreshing = Boolean(status);
+  btn.disabled = refreshing;
+  btn.classList.toggle("is-busy", refreshing);
+  $("refresh-label").textContent = status ? REFRESH_LABELS[status] || "Refreshing…" : "Refresh lists";
+}
+
+function showNote(text) {
+  $("note").textContent = text;
+  $("note").hidden = false;
+}
+
+// takes a minute or two: the scrape waits between Letterboxd pages
+async function refresh() {
+  if (refreshing) return;
+  setRefreshing("starting");
+  try {
+    const { token, error } = await cloud.githubToken();
+    if (error) {
+      showNote(
+        error === "no-token"
+          ? "Refreshing needs a GitHub token in Firestore (config/github). See the README."
+          : error === "permission-denied"
+            ? "Couldn't read the GitHub token. Publish the latest firestore.rules."
+            : `Couldn't start the refresh (${error}).`,
+      );
+      return;
+    }
+    const result = await refreshLists(token, setRefreshing);
+    applyData(result.data);
+    showToast(result.ok ? "Lists updated" : "Lists updated, but the site deploy failed");
+  } catch (err) {
+    console.warn("refresh failed", err);
+    showNote(`Couldn't refresh: ${err.message || err}.`);
+  } finally {
+    setRefreshing(null);
+  }
+}
+
+// swaps in a fresh watchlist.json without reloading the page
+function applyData(next) {
+  data = next;
+  options = filterOptions(data.films);
+  if (!sourceKeys().includes(source)) source = sourceKeys()[0];
+  renderSources();
+  renderFilterBar();
+  renderViewOpts();
+  renderPool();
 }
 
 function renderPool() {
   const inWatched = source === "watched";
-  const shown = sortFilms(applyFilters(listFor(source), filters), sort);
+  const shown = sortFilms(applyFilters(listFor(source), filters), effectiveSort(sort, source), { source, watchedAt });
   const pool = inWatched ? [] : withoutSkipped(shown, skipped);
   const active = document.activeElement;
   const activeLi = active?.closest?.("#grid li");
@@ -434,12 +495,21 @@ let toastTimer;
 function offerUndo(text, undo) {
   clearTimeout(toastTimer);
   $("toast-text").textContent = text;
+  $("toast-undo").hidden = false;
   $("toast").hidden = false;
   $("toast-undo").onclick = () => {
     hideToast();
     undo();
   };
   toastTimer = setTimeout(hideToast, 6000);
+}
+
+function showToast(text) {
+  clearTimeout(toastTimer);
+  $("toast-text").textContent = text;
+  $("toast-undo").hidden = true;
+  $("toast").hidden = false;
+  toastTimer = setTimeout(hideToast, 4000);
 }
 
 function hideToast() {
@@ -603,6 +673,7 @@ async function init() {
       $("note").hidden = false;
     }
   });
+  $("refresh").addEventListener("click", refresh);
   $("result-watched").addEventListener("click", async () => {
     if (current && (await toggleWatched(current))) closeStage();
   });

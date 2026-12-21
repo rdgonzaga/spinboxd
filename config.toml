@@ -4,6 +4,8 @@ delay_seconds = 3
 [sources.shared]
 label = "Our list"
 url = "https://letterboxd.com/rdgonzaga/list/rai-and-ias/"
+# set to true if Letterboxd puts newly added films at the bottom of this list
+newest_last = false
 
 [sources.rai]
 label = "Rai"

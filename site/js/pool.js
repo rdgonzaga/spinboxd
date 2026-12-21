@@ -37,24 +37,56 @@ export function applyFilters(films, filters) {
   return films.filter((f) => matches(f, filters));
 }
 
-// missing values sort last either way; list order is the incoming order
+// missing values sort last either way; ties keep list order
 export const SORTS = {
-  list: "List order",
+  added: "Recently added",
   rating: "Rating",
   runtime: "Shortest",
   year: "Newest",
+  title: "Title",
+  watched: "Date watched",
 };
 
-export function sortFilms(films, key) {
+// sorts that only make sense on one tab; elsewhere the default stands in
+export const TAB_SORTS = { watched: "watched" };
+
+export function sortsFor(source) {
+  return Object.keys(SORTS).filter((key) => !(key in TAB_SORTS) || TAB_SORTS[key] === source);
+}
+
+export function effectiveSort(key, source) {
+  return sortsFor(source).includes(key) ? key : "rating";
+}
+
+// position by added order: 0 is the newest in that source. On All and Watched, where
+// lists can't be compared, the film counts as new as it is in any of its lists
+export function addedRank(film, source) {
+  const rank = film.rank || {};
+  if (source in rank) return rank[source];
+  const ranks = Object.values(rank);
+  return ranks.length ? Math.min(...ranks) : Infinity;
+}
+
+const time = (iso) => (iso ? Date.parse(iso) || 0 : 0);
+
+// watchedAt: slug -> Date, for the Date watched sort
+export function sortFilms(films, key, { source = "all", watchedAt = new Map() } = {}) {
+  const day = (f) => watchedAt.get(f.slug)?.getTime() ?? -Infinity;
   const by = {
-    rating: (f) => -(f.rating ?? -1),
-    runtime: (f) => f.runtime || Infinity,
-    year: (f) => -(f.year || -1),
+    watched: (a, b) => day(b) - day(a),
+    // newest first-seen date, then page position for films first seen on the same run
+    added: (a, b) => time(b.added) - time(a.added) || addedRank(a, source) - addedRank(b, source),
+    rating: (a, b) => (b.rating ?? -1) - (a.rating ?? -1),
+    runtime: (a, b) => (a.runtime || Infinity) - (b.runtime || Infinity),
+    year: (a, b) => (b.year || -1) - (a.year || -1),
+    title: (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: "base", numeric: true }),
   }[key];
   if (!by) return films;
-  const out = [...films];
-  // stable: ties and missing values keep list order
-  return out.map((f, i) => [f, i]).sort((a, b) => by(a[0]) - by(b[0]) || a[1] - b[1]).map(([f]) => f);
+  // stable: ties keep the incoming order; Infinity - Infinity is NaN, so treat it as a tie
+  return films
+    .map((f, i) => [f, i])
+    .sort((a, b) => by(a[0], b[0]) || a[1] - b[1])
+    .map(([f]) => f);
 }
 
 export function visibleFilms(data, source, filters) {

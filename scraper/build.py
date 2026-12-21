@@ -35,6 +35,9 @@ def run(config, previous, tmdb, only=None, scrape=letterboxd.scrape):
     """Scrape the configured sources and return the new payload."""
     delay = config.get("delay_seconds", 3)
     sources, by_slug = {}, {}
+    # Letterboxd pages carry no added dates, so a film is dated the first run that sees it
+    seen_at = {f["slug"]: f.get("added") for f in previous.get("films", [])}
+    now = _now()
 
     for key, src in config["sources"].items():
         label, url = src["label"], src["url"]
@@ -73,17 +76,24 @@ def run(config, previous, tmdb, only=None, scrape=letterboxd.scrape):
             "ok": True,
             "scraped_at": _now(),
         }
-        for it in items:
+        # rank 0 is the newest add: watchlists list newest first; a list that puts new
+        # films at the bottom sets newest_last in config.toml
+        if src.get("newest_last"):
+            items = items[::-1]
+        for i, it in enumerate(items):
             film = by_slug.setdefault(
                 it.slug,
                 {"slug": it.slug, "title": it.title, "year": it.year, "url": it.url, "sources": []},
             )
             if key not in film["sources"]:
                 film["sources"].append(key)
+            film["rank"] = {**film.get("rank", {}), key: i}
 
     # a film kept from an earlier run may also be live in another source
     for film in by_slug.values():
         film["sources"] = [k for k in sources if k in film["sources"]]
+        film["rank"] = {k: v for k, v in film.get("rank", {}).items() if k in film["sources"]}
+        film["added"] = seen_at.get(film["slug"]) or now
 
     for film in by_slug.values():
         info = tmdb.lookup(film["slug"], film["title"], film["year"]) if tmdb else None

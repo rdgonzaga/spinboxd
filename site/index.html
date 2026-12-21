@@ -51,7 +51,11 @@
         <a class="lb-link" href="https://letterboxd.com/rdgonzaga/list/rai-and-ias/" target="_blank" rel="noopener noreferrer">rai and ia's list on Letterboxd ↗</a>
         <h2 class="lead" id="lead">What do you wanna watch?</h2>
         <p class="count" id="count" aria-live="polite"></p>
-        <p class="list-meta" id="list-meta" hidden></p>
+        <div class="meta-row">
+          <p class="list-meta" id="list-meta" hidden></p>
+          <!-- signed-in owners: rerun the scrape now instead of waiting for the daily run -->
+          <button class="link-btn refresh" id="refresh" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg><span id="refresh-label">Refresh lists</span></button>
+        </div>
         <div class="progress" id="progress" hidden><span id="progress-bar"></span></div>
       </div>
       <!-- on phones this docks to the bottom edge -->
